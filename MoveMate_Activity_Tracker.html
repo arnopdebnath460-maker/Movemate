@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MoveMate - Activity Tracker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:#ECFDF5;color:#111}
+header{background:#064E3B;color:white;padding:18px;text-align:center}
+header h1{margin:0}header p{opacity:.85;margin:6px 0 0}
+.wrap{max-width:1000px;margin:auto;padding:14px}
+.card{background:white;border-radius:14px;padding:16px;box-shadow:0 2px 10px rgba(0,0,0,.08);margin-bottom:14px}
+.grid{display:grid;gap:14px}.g3{grid-template-columns:1fr 1fr 1fr}.g2{grid-template-columns:1fr 1fr}
+@media(max-width:650px){.g3,.g2{grid-template-columns:1fr}}
+.stat b{font-size:26px;display:block}
+label{font-weight:700;font-size:13px;display:block;margin:10px 0 5px}
+input,select,button{width:100%;padding:11px;border:1px solid #ddd;border-radius:10px;font-size:15px}
+button{background:#064E3B;color:white;border:0;cursor:pointer;font-weight:700}button.sec{background:#f3f4f6;color:#111}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:110px}
+.bar{height:18px;background:#eee;border-radius:99px;overflow:hidden}.fill{height:100%;background:#16a34a;width:0%;transition:.3s}
+.alert{padding:12px;border-radius:10px;margin:8px 0;background:#FEF3C7;border-left:5px solid #F59E0B}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px;border-bottom:1px solid #eee;text-align:left}
+.small{font-size:13px;color:#666}.chartRow{display:flex;gap:10px;align-items:end;height:130px;margin-top:10px}
+.col{flex:1;text-align:center}.col div{margin:auto;border-radius:8px 8px 0 0;min-height:4px}
+.energy button{font-size:20px;background:#f3f4f6;color:#111}.energy button.on{background:#FBBF24}
+</style>
+</head>
+<body>
+<header><h1>🏃 MoveMate</h1><p>Daily movement visible • Weekly goal tracker • Sample data only</p></header>
+<div class="wrap">
+
+<div class="card">
+<h2 style="margin:0">Dashboard - Last 7 Days</h2>
+<div class="grid g3" style="margin-top:12px">
+<div class="stat">Total Active Minutes<b id="tMin">0</b></div>
+<div class="stat">Active Days<b id="tDays">0 / 7</b></div>
+<div class="stat">Avg Energy ⚡<b id="tEnergy">-</b></div>
+</div>
+<div style="margin-top:14px"><b id="goalText">No goal yet</b><div class="bar" style="margin-top:8px"><div class="fill" id="pFill"></div></div><div class="small" id="pLabel">0%</div></div>
+<div><h3>Minutes by Activity Type</h3><div id="chart" class="chartRow"></div><div id="legend" class="small"></div></div>
+</div>
+
+<div class="card">
+<h2 style="margin:0">🎯 Weekly Goal</h2>
+<div class="row"><div><label>Active Minutes Per Week</label><input id="goalAmt" type="number" min="1" placeholder="e.g. 300"></div>
+<div><label>&nbsp;</label><button onclick="saveGoal()">Save Goal</button></div></div>
+<p class="small">Example from task: Arjun sets 300 mins/week. This week = last 7 days including today.</p>
+</div>
+
+<div class="card">
+<h2 style="margin:0" id="formTitle">➕ Add Activity - F1</h2>
+<div class="row"><div><label>Date</label><input id="fDate" type="date"></div>
+<div><label>Activity</label><select id="fAct"><option>Walking</option><option>Running</option><option>Cycling</option><option>Sports</option><option>Yoga</option><option>Dance</option><option>Gym</option><option>Other</option></select></div></div>
+<label>Minutes (positive number)</label><input id="fMin" type="number" min="1" placeholder="e.g. 30">
+<label>Energy After (1-5)</label>
+<div class="row energy"><button type="button" onclick="setEnergy(1,this)">1 😩</button><button type="button" onclick="setEnergy(2,this)">2 🙂</button><button type="button" onclick="setEnergy(3,this)">3 😊</button><button type="button" onclick="setEnergy(4,this)">4 💪</button><button type="button" onclick="setEnergy(5,this)">5 🔥</button></div>
+<p id="err" style="color:red;font-size:13px"></p>
+<button onclick="saveEntry()" style="margin-top:12px">Save Activity</button>
+<button class="sec" onclick="resetForm()" style="margin-top:8px">Clear</button>
+</div>
+
+<div class="card"><h2 style="margin:0">🔔 Smart Alerts - F6</h2><div id="alerts"></div></div>
+
+<div class="card">
+<h2 style="margin:0">📜 History - F2, F3, F4</h2>
+<div class="row" style="margin-top:10px">
+<input id="q" placeholder="Search activity..." oninput="render()">
+<select id="fCat" onchange="render()"><option value="">All Activities</option><option>Walking</option><option>Running</option><option>Cycling</option><option>Sports</option><option>Yoga</option><option>Dance</option><option>Gym</option><option>Other</option></select>
+</div>
+<div class="row" style="margin-top:8px"><input id="from" type="date" onchange="render()"><input id="to" type="date" onchange="render()"></div>
+<button class="sec" onclick="loadSample()" style="margin-top:10px">Load Sample Data (for Demo)</button>
+<div style="overflow:auto"><table><thead><tr><th>Date</th><th>Activity</th><th>Minutes</th><th>Energy</th><th>Action</th></tr></thead><tbody id="tbody"></tbody></table></div>
+<p class="small" id="count"></p>
+</div>
+<p class="small" style="text-align:center">Built with HTML, CSS, JavaScript + localStorage. No login. Tools: Meta AI + VS Code.</p>
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem('movemate')||'[]');
+let goal = Number(localStorage.getItem('movemate_goal')||300);
+let energy = 3, editId=null;
+const $ = id=>document.getElementById(id);
+function todayStr(){return new Date().toISOString().slice(0,10)}
+$('fDate').value=todayStr(); $('goalAmt').value=goal;
+function save(){localStorage.setItem('movemate',JSON.stringify(data));localStorage.setItem('movemate_goal',goal)}
+function setEnergy(v,btn){energy=v; document.querySelectorAll('.energy button').forEach(b=>b.classList.remove('on')); btn.classList.add('on')}
+function saveGoal(){ let g=Number($('goalAmt').value); if(!g||g<=0) return alert('Enter valid goal minutes'); goal=g; save(); render(); }
+function saveEntry(){
+  let date=$('fDate').value, act=$('fAct').value, mins=Number($('fMin').value);
+  $('err').textContent='';
+  if(!date) return $('err').textContent='Choose a date.';
+  if(new Date(date) > new Date(todayStr())) return $('err').textContent='Date cannot be in future.';
+  if(isNaN(new Date(date).getTime())) return $('err').textContent='Invalid date.';
+  if(!mins||mins<=0) return $('err').textContent='Minutes must be positive.';
+  if(editId){ let e=data.find(x=>x.id==editId); Object.assign(e,{date,act,mins,energy}); editId=null; $('formTitle').textContent='➕ Add Activity - F1'; }
+  else data.push({id:Date.now(),date,act,mins,energy});
+  save(); resetForm(); render();
+}
+function resetForm(){ $('fMin').value=''; $('fDate').value=todayStr(); editId=null; $('formTitle').textContent='➕ Add Activity - F1'; }
+function editEntry(id){ let e=data.find(x=>x.id==id); editId=id; $('fDate').value=e.date; $('fAct').value=e.act; $('fMin').value=e.mins; energy=e.energy; $('formTitle').textContent='✏️ Edit Activity'; window.scrollTo({top:0,behavior:'smooth'}); }
+function delEntry(id){ if(confirm('Delete this entry?')){ data=data.filter(x=>x.id!=id); save(); render(); } }
+function loadSample(){
+  if(data.length) if(!confirm('Add sample entries?')) return;
+  let d=new Date(); let fmt=x=>x.toISOString().slice(0,10);
+  let d0=new Date(d), d1=new Date(d); d1.setDate(d.getDate()-1); let d2=new Date(d); d2.setDate(d.getDate()-2);
+  data.push(
+    {id:Date.now()+1,date:fmt(d2),act:'Walking',mins:20,energy:3},
+    {id:Date.now()+2,date:fmt(d1),act:'Cycling',mins:30,energy:4},
+    {id:Date.now()+3,date:fmt(d0),act:'Sports',mins:40,energy:5}
+  ); save(); render();
+}
+function render(){
+  let q=$('q').value.toLowerCase(), fc=$('fCat').value, from=$('from').value, to=$('to').value;
+  // Last 7 days
+  let today=new Date(todayStr()); let weekAgo=new Date(today); weekAgo.setDate(weekAgo.getDate()-6);
+  let weekStr=weekAgo.toISOString().slice(0,10);
+  let week=data.filter(e=>e.date>=weekStr && e.date<=todayStr());
+  let total=week.reduce((s,e)=>s+e.mins,0);
+  let days=new Set(week.map(e=>e.date)).size;
+  let avgE=week.length? (week.reduce((s,e)=>s+e.energy,0)/week.length).toFixed(1)+' / 5':'-';
+  $('tMin').textContent=total+' min'; $('tDays').textContent=days+' / 7'; $('tEnergy').textContent=avgE;
+  let pct=goal?Math.min(100,Math.round(total/goal*100)):0;
+  $('goalText').textContent=`Goal: ${total} / ${goal} mins this week`; $('pFill').style.width=pct+'%'; $('pLabel').textContent=pct+'% towards weekly goal';
+  // Chart
+  let byAct={}; week.forEach(e=>byAct[e.act]=(byAct[e.act]||0)+e.mins);
+  let max=Math.max(...Object.values(byAct),1); let colors=['#059669','#F59E0B','#3B82F6','#EF4444','#8B5CF6','#EC4899'];
+  $('chart').innerHTML=Object.keys(byAct).length?Object.entries(byAct).map(([k,v],i)=>`<div class="col"><div style="height:${Math.round(v/max*110)}px;width:34px;background:${colors[i%6]}"></div><small>${k}<br>${v}m</small></div>`).join(''):'<p class="small">No activity in last 7 days. Add one.</p>';
+  // Alerts
+  let alerts=[];
+  let remaining=Math.max(0,goal-total);
+  if(remaining>0) alerts.push(`⏳ You're ${remaining} minutes short of this week's goal.`);
+  else alerts.push(`🎉 Goal reached! You did ${total} mins this week.`);
+  if(data.length){
+    let last=[...data].sort((a,b)=>b.date.localeCompare(a.date))[0];
+    let gap=Math.floor((new Date(todayStr())-new Date(last.date))/86400000);
+    if(gap>=3) alerts.push(`⚠️ No activity logged for ${gap} days. Time to move!`);
+    else alerts.push(`✅ Active! Last activity ${gap==0?'today':gap+' day(s) ago'}.`);
+  } else alerts.push('👋 No activity yet. Log your first activity or load sample data.');
+  if(week.length) alerts.push(`💡 Tip: Your top activity this week is ${Object.entries(byAct).sort((a,b)=>b[1]-a[1])[0][0]}. Try 10 mins of a different activity tomorrow.`);
+  $('alerts').innerHTML=alerts.map(a=>`<div class="alert">${a}</div>`).join('');
+  // History
+  let filtered=[...data].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).filter(e=>{
+    if(q && !e.act.toLowerCase().includes(q)) return false;
+    if(fc && e.act!=fc) return false; if(from && e.date<from) return false; if(to && e.date>to) return false; return true;
+  });
+  $('tbody').innerHTML=filtered.map(e=>`<tr><td>${e.date}</td><td>${e.act}</td><td>${e.mins} min</td><td>${'⭐'.repeat(e.energy)} (${e.energy})</td><td><button onclick="editEntry(${e.id})" style="padding:6px">Edit</button> <button onclick="delEntry(${e.id})" style="padding:6px;background:#dc2626">Delete</button></td></tr>`).join('')||'<tr><td colspan="5">No records.</td></tr>';
+  $('count').textContent=`Showing ${filtered.length} of ${data.length} records`;
+}
+render();
+</script>
+</body>
+</html>
